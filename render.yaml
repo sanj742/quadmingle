@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: quadmingle
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: CAMPUS_NAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: OWNER_SETUP_KEY
+        generateValue: true

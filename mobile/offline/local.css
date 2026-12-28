@@ -1,0 +1,39 @@
+#device {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4.5%;
+  font:
+    650 12px "Plus Jakarta Sans Variable",
+    sans-serif;
+  color: #ded7ff;
+  background: #0b1539;
+}
+#device a {
+  color: white;
+  gap: 6px;
+}
+#notice:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  background: #af88ff;
+  border-radius: 50%;
+}
+#app .root {
+  min-height: calc(100dvh - 36px);
+}
+#boot {
+  min-height: calc(100dvh - 36px);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  font-size: 17px;
+}
+#boot img {
+  width: 68px;
+}

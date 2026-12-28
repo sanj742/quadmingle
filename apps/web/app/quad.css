@@ -1,0 +1,162 @@
+.brand b {
+  color: var(--violet);
+  font-weight: inherit;
+}
+.brand span {
+  display: inline;
+}
+.dark .brand img {
+  filter: drop-shadow(1px 1px 0 #c7afff);
+}
+.company {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.company small {
+  color: var(--muted);
+  font-weight: 600;
+  padding-left: 3px;
+}
+.eyebrow {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.eyebrow span {
+  flex: none;
+  background: var(--violet);
+}
+.copy {
+  min-width: 0;
+}
+.primary {
+  background: linear-gradient(110deg, #793aff, #5a17ed);
+}
+.root:not(.member) h1 {
+  font-size: clamp(51px, 6.1vw, 88px);
+}
+.copy em {
+  white-space: nowrap;
+}
+.campusHeading {
+  min-width: 0;
+}
+.campusHeading small {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  margin-bottom: 2px;
+}
+.campusHeading small svg {
+  width: 17px;
+  height: 17px;
+}
+.buzzHead .sync {
+  align-self: flex-end;
+  margin-bottom: 4px;
+}
+.collegeEntry {
+  min-width: 0;
+}
+.collegeInput {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+.collegeInput input {
+  padding-inline: 42px 34px;
+  margin-top: 0;
+}
+.collegeInput svg {
+  position: absolute;
+  left: 13px;
+  color: var(--accent);
+  width: 19px;
+  pointer-events: none;
+}
+.collegeInput svg:last-child {
+  left: auto;
+  right: 12px;
+  color: #138861;
+}
+.collegeOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.collegeOptions button {
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  padding: 7px 11px;
+  border-radius: 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.collegeOptions button:hover {
+  border-color: var(--accent);
+}
+.collegeEntry small {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+dialog form .joinTerms {
+  display: block;
+  line-height: 1.6;
+  color: var(--muted);
+}
+dialog form .joinTerms a {
+  font-weight: 700;
+}
+dialog form {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 790px) {
+  .root:not(.member) h1 {
+    font-size: clamp(39px, 11.8vw, 65px);
+  }
+  .company small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 390px) {
+  .root:not(.member) .brand {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .root:not(.member) .brand img {
+    width: 27px;
+  }
+  .root:not(.member) header .tools {
+    gap: 8px;
+  }
+  .root:not(.member) .langPicker b {
+    display: none;
+  }
+  .root:not(.member) header .tools button {
+    font-size: 12px;
+  }
+  .root:not(.member) header .tools .primary {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 350px) {
+  .root:not(.member) header .brand {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .root:not(.member) header .tools {
+    gap: 6px;
+  }
+  .root:not(.member) header .tools button {
+    font-size: 11px;
+  }
+  .member .topUser {
+    display: none;
+  }
+}

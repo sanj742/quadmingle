@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "skipLibCheck": true,
+    "esModuleInterop": true
+  },
+  "include": [
+    "mobile/offline/**/*.ts",
+    "mobile/offline/**/*.tsx",
+    "apps/**/*.tsx",
+    "apps/api/**/*.ts",
+    "packages/**/*.ts",
+    "capacitor.config.ts",
+    "apps/web/app/**/*.ts"
+  ],
+  "exclude": ["**/.next/**"]
+}
