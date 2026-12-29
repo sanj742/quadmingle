@@ -40,6 +40,7 @@ import {
 import { Avatar } from "./Feed";
 import { Editor, verbs, Chat } from "./HubForms";
 import { Card, Stories, glyphs } from "./Boards";
+import { SoundControl } from "./Feedback";
 import { Admin } from "./Admin";
 import { Atlas } from "./Map";
 const icons: Record<string, LucideIcon> = {
@@ -68,7 +69,7 @@ const descriptions: Record<string, string> = {
   Leaderboard: "Recognition for sharing, hosting and helping.",
   Stories: "Campus moments that disappear after 24 hours.",
   Settings: "Manage your account and privacy.",
-  Admin: "Member activity and content review.",
+  Admin: "Manage accounts, communities and reports.",
 };
 const pages = [
   "Find My Squad",
@@ -367,6 +368,7 @@ function Settings({
       <article>
         <h3>{tr("Choose language")}</h3>
         <LanguagePicker full />
+        <SoundControl />
       </article>
       <article>
         <h3>{tr("My profile")}</h3>
@@ -608,7 +610,7 @@ export function Hub(ctx: Props) {
         category === i.category ||
         (category === "Mine" && (i.uid === me.id || i.status))),
   );
-  const actions = data.admin || data.guest ? [...pages, "Admin"] : pages;
+  const actions = data.admin || data.guest ? ["Admin", ...pages] : pages;
   const extraPages = actions.filter((t) =>
     match(
       t +
@@ -707,7 +709,7 @@ export function Hub(ctx: Props) {
       ) : tab === "Assistant" ? (
         <Assistant ctx={ctx} snapshot={snapshot} />
       ) : tab === "Admin" ? (
-        <Admin />
+        <Admin people={people} reload={ctx.reload} />
       ) : tab === "Campus Map" ? (
         <Atlas items={filtered} ctx={ctx} doIt={doIt} />
       ) : tab === "Stories" ? (

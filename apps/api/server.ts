@@ -1,5 +1,6 @@
 import express from "express";
 import next from "next";
+import { accounts } from "./accounts";
 import { mountCampus } from "./campusRoutes";
 import { setupHub } from "./schema";
 
@@ -20,7 +21,8 @@ import {
 } from "./security";
 import { startRooms } from "./rooms";
 import { createServer } from "node:http";
-import { rateLimit } from "express-rate-limit";
+import { checkSync, setupSync } from "./sync";
+import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import {
@@ -66,7 +68,9 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 let guest = 0;
 app.use(
   "/api",
-  rateLimit({ windowMs: 60000, limit: 360 }),
+  // Bound database work before authentication. Students behind one campus
+  // NAT then get individual API budgets instead of competing for one bucket.
+  rateLimit({ windowMs: 60000, limit: 1800 }),
   express.json({ limit: "6mb" }),
   async (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -138,6 +142,17 @@ app.use(
     next();
   },
 );
+app.use(
+  "/api",
+  rateLimit({
+    windowMs: 60000,
+    limit: 360,
+    keyGenerator: (req, res) =>
+      res.locals.uid
+        ? "user:" + campus().id + ":" + res.locals.uid
+        : "ip:" + ipKeyGenerator(req.ip || "127.0.0.1"),
+  }),
+);
 app.use("/api", security);
 async function sign(req: express.Request, res: express.Response, user: number) {
   const t = campus().id + "." + random();
@@ -157,7 +172,27 @@ async function sign(req: express.Request, res: express.Response, user: number) {
 }
 app.post(
   ["/api/login", "/api/register", "/api/demo"],
-  rateLimit({ windowMs: 60000, limit: 24 }),
+  // One address can represent a whole hostel. Count all attempts, and
+  // separately throttle failures and attempts against an individual account.
+  rateLimit({ windowMs: 60000, limit: 60 }),
+  rateLimit({ windowMs: 60000, limit: 24, skipSuccessfulRequests: true }),
+  rateLimit({
+    windowMs: 60000,
+    limit: 8,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => {
+      const email: unknown = req.body?.email;
+      return (
+        ipKeyGenerator(req.ip || "127.0.0.1") +
+        ":" +
+        digest(
+          typeof email === "string"
+            ? email.slice(0, 254).trim().toLowerCase()
+            : "",
+        )
+      );
+    },
+  }),
   async (req, res) => {
     const path = req.path.toLowerCase().replace(/\/$/, "");
     if (path === "/api/demo") {
@@ -180,9 +215,13 @@ app.post(
         .optional(),
       setupKey: z.string().max(256).optional(),
     });
-    const input = (path === "/api/register" ? signup : credentials).parse(
-      req.body,
-    );
+    const input = (
+      path === "/api/register"
+        ? signup
+        : credentials
+            .extend({ newPassword: z.string().min(8).max(128).optional() })
+            .strict()
+    ).parse(req.body);
     const { email, password } = input;
     if (matchName(input.college) !== matchName(campus().name))
       return res.sendStatus(400);
@@ -217,8 +256,10 @@ app.post(
       password: string;
       verified: boolean;
       suspended: boolean;
+      first_login: boolean;
+      expired: boolean;
     }>(
-      "select id,password,verified,suspended from users where email=$1",
+      "select id,password,verified,suspended,first_login,suspended_until<=now() expired from users where email=$1",
       email,
     );
     const [salt, key] = (
@@ -229,6 +270,13 @@ app.post(
       !user
     )
       return res.status(401).send("Check your email and password.");
+    if (user.suspended && user.expired) {
+      const updated = await q(
+        "update users set suspended=false,suspended_until=null where id=$1 and suspended_until<=now() returning id",
+        user.id,
+      );
+      if (updated.length) user.suspended = false;
+    }
     if (user.suspended)
       return res
         .status(403)
@@ -237,9 +285,27 @@ app.post(
       return res
         .status(403)
         .send("Verify your campus email via password recovery.");
+    if (user.first_login) {
+      if (!input.newPassword || input.newPassword === password)
+        return res
+          .status(428)
+          .send(
+            "Choose a different password to finish setting up your account.",
+          );
+      const fresh = random();
+      const updated = await q(
+        "update users set password=$2,first_login=false where id=$1 and password=$3 and first_login and not suspended returning id",
+        user.id,
+        fresh + ":" + (await hash(input.newPassword, fresh)).toString("hex"),
+        user.password,
+      );
+      if (!updated.length) return res.status(409).send("Please sign in again.");
+    }
     await sign(req, res, user.id);
   },
 );
+app.use("/api/manage/accounts", accounts);
+app.get("/api/state", checkSync);
 mountCampus(app);
 app.use(((e: unknown, _req, res, _next) => {
   const code = (e as { code?: string }).code;
@@ -267,6 +333,7 @@ async function start() {
           await prepareDemo();
           await setupEvents();
           await setupHub();
+          await setupSync();
         });
     })(),
     web.prepare(),

@@ -33,6 +33,9 @@ import { CollegeField } from "./CollegeField";
 import { Hub } from "./Hub";
 import { Recovery } from "./HubForms";
 import { api, extra, report } from "./hubTypes";
+import { Feedback, Credits, celebrate } from "./Feedback";
+import { ManageButton } from "./Management";
+import { ShieldCheck } from "lucide-react";
 import Landing, { Brand, GroupCard } from "./Landing";
 import Events from "./Events";
 import { Avatar, Feed, PostFields, SidePanel } from "./Feed";
@@ -109,13 +112,15 @@ export default function Page() {
     [filter, F] = useState("All"),
     [err, E] = useState(""),
     [busy, B] = useState(false),
-    [dark, D] = useState(false),
+    [dark, D] = useState(true),
+    [mustChange, requestChange] = useState(false),
     [selected, I] = useState<string[]>([]),
     [contact, C] = useState(0),
     [edition, reset] = useState(0),
     [flash, announce] = useState("");
   const dialog = useRef<HTMLDialogElement>(null),
     seq = useRef(0),
+    syncVersion = useRef("start"),
     lock = useRef(false),
     thread = useRef<HTMLDivElement>(null);
   const {
@@ -136,16 +141,24 @@ export default function Page() {
     updates = alerts.filter((a) => !a.seen);
   async function refresh() {
     const n = ++seq.current;
-    const r = await fetch("/api/state", { cache: "no-store" });
+    const r = await fetch("/api/state", {
+      cache: "no-store",
+      headers: { "X-Quad-Sync": syncVersion.current },
+    });
+    if (n !== seq.current || r.status === 204) return;
     if (!r.ok) throw Error("Unable to load campus. Refresh to try again.");
     const d: State = await r.json();
-    if (n === seq.current) set(d);
+    if (n !== seq.current) return;
+    syncVersion.current = r.headers.get("X-Quad-Sync") || "start";
+    // The server never sends a delta across a login, logout, or privacy change.
+    if (r.headers.get("X-Quad-Delta") === "1")
+      set((prev) => ({ ...prev, ...d }));
+    else set(d);
   }
   const reload = () =>
     refresh().catch(() => E("Unable to update. Refresh to retry."));
   useEffect(() => {
     reload();
-    D(localStorage.theme === "dark");
   }, []);
   useEffect(() => {
     if (me && data.collegeId) {
@@ -164,10 +177,15 @@ export default function Page() {
   }, [me?.id, data.collegeId, data.colleges?.length]);
   useEffect(() => {
     if (!me || busy || modal) return;
+    let pending = false;
     const sync = () => {
-      if (!document.hidden) reload();
+      if (document.hidden || pending || lock.current) return;
+      pending = true;
+      void reload().finally(() => {
+        pending = false;
+      });
     };
-    const id = window.setInterval(sync, tab === "Messages" ? 4500 : 15000);
+    const id = window.setInterval(sync, tab === "Messages" ? 5000 : 30000);
     document.addEventListener("visibilitychange", sync);
     return () => {
       clearInterval(id);
@@ -177,6 +195,7 @@ export default function Page() {
   useEffect(() => {
     E("");
     codeSent(false);
+    requestChange(false);
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
@@ -185,6 +204,13 @@ export default function Page() {
     const id = setTimeout(() => announce(""), 2600);
     return () => clearTimeout(id);
   }, [flash]);
+  useEffect(() => {
+    if (me && group && !chosen && tab === "Communities") {
+      G(0);
+      M("");
+      announce("Community unavailable.");
+    }
+  }, [me?.id, group, chosen, tab]);
   useEffect(() => {
     if (tab === "Messages" && contact && thread.current) {
       thread.current.scrollTop = thread.current.scrollHeight;
@@ -203,12 +229,18 @@ export default function Page() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
+      if (op === "login" && r.status === 428) requestChange(true);
       if (!r.ok)
         throw Error(
           r.status === 429
             ? "Too many attempts. Please try again shortly."
             : await r.text(),
         );
+      if (
+        ["message", "comment", "post"].includes(op) ||
+        (op === "profile" && "photo" in body && body.photo)
+      )
+        celebrate();
       await refresh();
       done?.();
     } catch (e) {
@@ -233,7 +265,6 @@ export default function Page() {
     else M("Log in");
   }
   function theme() {
-    localStorage.theme = dark ? "light" : "dark";
     D(!dark);
   }
   function open(mode: Mode) {
@@ -352,7 +383,9 @@ export default function Page() {
     .filter(
       (p) =>
         p.id !== me?.id &&
-        includes([p.name, p.college, ...p.interests].join(" ")),
+        includes(
+          [p.name, p.college, p.course, p.skills, ...p.interests].join(" "),
+        ),
     )
     .sort((a, b) => match(b) - match(a));
   const conversations = peers
@@ -483,6 +516,7 @@ export default function Page() {
   }
   return (
     <div className={"root" + (dark ? " dark" : "") + (me ? " member" : "")}>
+      <Feedback />
       {!modal && alert}
       {flash && (
         <div role="status" className="toast">
@@ -590,6 +624,15 @@ export default function Page() {
                   )}
                 </button>
               ))}
+              {data.admin && (
+                <button
+                  className={"ownerLink " + (tab === "Admin" ? "active" : "")}
+                  onClick={() => go("Admin")}
+                >
+                  <ShieldCheck />
+                  {tr("Admin")}
+                </button>
+              )}
               <section className="circles">
                 <h4>{tr("My communities")}</h4>
                 {groups
@@ -608,6 +651,25 @@ export default function Page() {
               </section>
             </aside>
             <section className="mainContent">
+              {home && (
+                <div className="mobileShortcuts">
+                  <button onClick={() => go("Find My Squad")}>
+                    <UsersRound />
+                    {tr("Find My Squad")}
+                  </button>
+                  {data.admin ? (
+                    <button onClick={() => go("Admin")}>
+                      <ShieldCheck />
+                      {tr("Admin")}
+                    </button>
+                  ) : (
+                    <button onClick={() => go("Marketplace")}>
+                      <ShoppingBag />
+                      {tr("Marketplace")}
+                    </button>
+                  )}
+                </div>
+              )}
               {home && search}
               {!home && !extra.includes(tab) && tab !== "Events" && (
                 <div className="spread heading">
@@ -821,7 +883,10 @@ export default function Page() {
               ) : tab === "People" ? (
                 <>
                   {search}
-                  <p>{tr("People with shared interests appear first.")}</p>
+                  <div className="peopleHint">
+                    <UsersRound />
+                    {tr("People with shared interests appear first.")}
+                  </div>
                   <div className="grid">
                     {peers.map((p) => memberCard(p, false))}
                   </div>
@@ -875,7 +940,10 @@ export default function Page() {
               ) : tab === "Communities" && !group ? (
                 <>
                   {search}
-                  <p>{tr("Matching interests first")}</p>
+                  <div className="peopleHint">
+                    <Users />
+                    {tr("Matching interests first")}
+                  </div>
                   <div className="grid">
                     {found.map((g) => (
                       <GroupCard
@@ -894,10 +962,26 @@ export default function Page() {
                 </>
               ) : (
                 <>
-                  {chosen && chosen.joined && (
-                    <button className="primary" onClick={() => open("message")}>
-                      {tr("Post in community")} <Plus />
-                    </button>
+                  {chosen && (
+                    <div className="teamControls">
+                      {(chosen.mine || data.admin) && (
+                        <ManageButton
+                          key={chosen.id}
+                          team={chosen}
+                          people={people}
+                          admin={!!data.admin}
+                          updated={reload}
+                        />
+                      )}
+                      {chosen.joined && (
+                        <button
+                          className="primary"
+                          onClick={() => open("message")}
+                        >
+                          {tr("Post in community")} <Plus />
+                        </button>
+                      )}
+                    </div>
                   )}
                   <Feed
                     key={tab + "-" + group + "-" + edition}
@@ -926,6 +1010,7 @@ export default function Page() {
           </main>
         </>
       )}
+      <Credits />
       {recover && (
         <Recovery
           colleges={data.colleges ?? []}
@@ -1011,6 +1096,16 @@ export default function Page() {
                   true,
                   254,
                 )}
+                {mustChange &&
+                  !register &&
+                  field(
+                    "newPassword",
+                    "New password",
+                    "",
+                    "password",
+                    true,
+                    128,
+                  )}
                 {register && data.mail && (
                   <>
                     <button

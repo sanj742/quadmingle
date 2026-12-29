@@ -36,7 +36,9 @@ create index if not exists reactions_by_post on actions(pid,kind);
 create index if not exists alerts_user on alerts(uid,id);
 create index if not exists messages_recipient on messages(recipient,id);
 create index if not exists messages_sender on messages(sender,id);
-insert into groups(name,topic,photo) values ('Shutter Society','Photography',15),('Soundwave','Music',17),('Code Collective','Coding',21),('Hoop Club','Sports',18),('Design Circle','Design',19),('Trail Seekers','Travel',20) on conflict do nothing;
+create table if not exists qm_starters (singleton boolean primary key check(singleton));
+with first_run as (insert into qm_starters values(true) on conflict do nothing returning singleton)
+insert into groups(name,topic,photo) select seed.* from first_run cross join (values ('Shutter Society','Photography',15),('Soundwave','Music',17),('Code Collective','Coding',21),('Hoop Club','Sports',18),('Design Circle','Design',19),('Trail Seekers','Travel',20)) as seed(name,topic,photo) on conflict do nothing;
 alter table users add column if not exists owner_setup boolean not null default false;
 delete from sessions where expires<=now();
 `);

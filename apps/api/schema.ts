@@ -6,6 +6,12 @@ export async function setupHub() {
  alter table users add column if not exists alumni boolean not null default false;
  alter table users add column if not exists suspended boolean not null default false;
  alter table users add column if not exists joined_at timestamptz not null default now();
+ alter table groups add column if not exists paused boolean not null default false;
+ alter table groups add column if not exists archived_at timestamptz;
+ alter table users add column if not exists first_login boolean not null default false;
+ alter table users add column if not exists suspended_until timestamptz;
+ create index if not exists qm_temporary_suspensions on users(suspended_until) where suspended_until is not null;
+ create index if not exists qm_group_posts on posts(gid);
  alter table alerts add column if not exists destination text;
  create table if not exists cc_codes(mail text,purpose text,secret text,salt text,attempts int default 0,created timestamptz default now(),primary key(mail,purpose));
  create table if not exists cc_push(token text primary key references sessions(token) on delete cascade, info jsonb);
@@ -21,6 +27,7 @@ export async function setupHub() {
  create index if not exists cc_chat_by_room on cc_chat(item,id);
  create table if not exists cc_reports(id serial primary key,uid int references users on delete cascade,kind text,ref int,reason text,created timestamptz default now(),resolved boolean default false,unique(uid,kind,ref));
  create table if not exists cc_audit(id serial primary key,moderator int references users on delete set null,kind text,ref int,decision text,created timestamptz default now());
+ alter table cc_audit add column if not exists reason text;
  insert into cc_reports(uid,kind,ref,reason) select uid,'post',pid,'Reported from feed' from actions where kind='report' on conflict do nothing;
  `);
   await expire();
@@ -224,6 +231,26 @@ export async function setupHub() {
   });
 }
 async function expire() {
+  if (
+    (await q("select 1 from users where suspended_until<=now() limit 1")).length
+  )
+    await q(
+      "update users set suspended=false,suspended_until=null where suspended_until<=now()",
+    );
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.query<{ id: number }>(
+      "select id from groups where archived_at<=now()-interval '30 days' order by id for update",
+    );
+    for (const { id } of rows) {
+      await tx.query(
+        "delete from media where kind='post' and ref in (select id from posts where gid=$1)",
+        [id],
+      );
+      await tx.query("delete from posts where gid=$1", [id]);
+      await tx.query("delete from memberships where gid=$1", [id]);
+      await tx.query("delete from groups where id=$1", [id]);
+    }
+  });
   await q(
     "delete from cc_items where kind in ('story','room') and expires<=now()",
   );

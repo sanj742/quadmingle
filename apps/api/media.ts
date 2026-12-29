@@ -13,6 +13,6 @@ export async function photo(source: string, size: number) {
   return pic
     .rotate()
     .resize(size, size, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 85 })
+    .webp({ quality: size <= 400 ? 80 : 77 })
     .toBuffer();
 }

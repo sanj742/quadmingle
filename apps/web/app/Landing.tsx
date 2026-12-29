@@ -242,7 +242,7 @@ export default function Landing({
                 </a>
               </div>
             </div>
-            <Collage open={(i) => show(groups[i])} />
+            <Collage open={(i) => (groups[i] ? show(groups[i]) : join())} />
           </div>
         </section>
         <section className="wrap block" id="Communities">

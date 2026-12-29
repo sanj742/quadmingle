@@ -25,5 +25,12 @@ export function CampusImage({
       if (url) URL.revokeObjectURL(url);
     };
   }, [src, offline]);
-  return <img {...props} src={offline ? local || undefined : src} />;
+  return (
+    <img
+      loading="lazy"
+      decoding="async"
+      {...props}
+      src={offline ? local || undefined : src}
+    />
+  );
 }

@@ -50,7 +50,10 @@ admin.post("/", async (req, res) => {
   } as const;
   const ok = await db.transaction(async (tx) => {
     if (decision === "restore") {
-      await tx.query("update users set suspended=false where id=$1", [id]);
+      await tx.query(
+        "update users set suspended=false,suspended_until=null where id=$1",
+        [id],
+      );
       await tx.query(
         "insert into cc_audit(moderator,kind,ref,decision) values($1,'user',$2,$3)",
         [mod, id, decision],
@@ -81,9 +84,10 @@ admin.post("/", async (req, res) => {
         [r.ref],
       );
       if (!person || person.uid === mod) return false;
-      await tx.query("update users set suspended=true where id=$1", [
-        person.uid,
-      ]);
+      await tx.query(
+        "update users set suspended=true,suspended_until=null where id=$1",
+        [person.uid],
+      );
       await tx.query("delete from sessions where uid=$1", [person.uid]);
     }
     await tx.query(

@@ -107,10 +107,10 @@ hub.get("/", async (req, res) => {
   );
   const leaders = await q(
     `select id,(
- 3*(select count(*) from posts where uid=u.id and kind!='confession')
+ 3*(select count(*) from posts where uid=u.id and (gid is null or gid in(select id from groups where not paused and archived_at is null)) and kind!='confession')
  +5*(select count(*) from cc_items where uid=u.id and kind in ('study','opportunity','squad'))
  +8*(select count(*) from cc_events where organizer=u.id and not cancelled)
- +(select count(*) from actions a join posts p on p.id=a.pid where p.uid=u.id and p.kind!='confession' and a.kind='like' and a.uid<>u.id)
+ +(select count(*) from actions a join posts p on p.id=a.pid where p.uid=u.id and (p.gid is null or p.gid in(select id from groups where not paused and archived_at is null)) and p.kind!='confession' and a.kind='like' and a.uid<>u.id)
  )::int points from users u where not suspended and ${canSee("u.id")} order by points desc,id limit 30`,
     u,
   );

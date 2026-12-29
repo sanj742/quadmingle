@@ -5,53 +5,68 @@ import { file, photo } from "./media";
 import { hub, blocked, canSee, systemReport } from "./hub";
 import { mail, cookieName as session, ping } from "./security";
 import { q, db, isDemo, campus, campuses } from "../../packages/database";
+import { community } from "./community";
 import { eventsRouter } from "./events";
 const id = z.number().int().positive().max(2147483647),
   str = (n: number) => z.string().trim().max(n);
 const fields =
   "id,name,bio,college,course,goal,skills,avatar,interests,verified,alumni";
+const available = "not paused and archived_at is null";
+const visiblePost =
+  "(p.gid is null or exists(select 1 from groups g where g.id=p.gid and not g.paused and g.archived_at is null))";
 export function mountCampus(app: express.Router) {
   app.get("/api/state", async (req, res) => {
     const u = res.locals.uid;
     const colleges = campuses.map(({ name, domains }) => ({ name, domains }));
     if (!u) {
       const groups = await q(
-        "select id,name,topic,photo,false joined,0 members from groups where owner_id is null and photo<>24 order by id limit 6",
+        "select id,name,topic,photo,false joined,0 members from groups where not paused and archived_at is null and photo<>24 order by id limit 6",
       );
       return res.json({ groups, demo: isDemo, mail, colleges });
     }
-    const groups = await q(
-      "select id,name,topic,photo,exists(select from memberships where gid=g.id and uid=$1) joined,(select count(*)::int from memberships where gid=g.id) members from groups g order by id",
-      u || 0,
-    );
-    const people = await q(
-      `select ${fields},exists(select from follows where uid=$1 and target=a.id) following,(select count(*)::int from follows where target=a.id) followers from users a where not a.suspended and ${canSee("a.id")} order by id desc`,
-      u,
-    );
+    const skip: ReadonlySet<string> | undefined = res.locals.skip;
+    const groups = skip?.has("groups")
+      ? undefined
+      : await q(
+          "select id,name,topic,photo,coalesce(g.owner_id=$1,false) as mine,exists(select from memberships where gid=g.id and uid=$1) joined,(select count(*)::int from memberships where gid=g.id) members from groups g where not g.paused and g.archived_at is null order by id",
+          u || 0,
+        );
+    const people = skip?.has("people")
+      ? undefined
+      : await q(
+          `select ${fields},exists(select from follows where uid=$1 and target=a.id) following,(select count(*)::int from follows where target=a.id) followers from users a where not a.suspended and ${canSee("a.id")} order by id desc`,
+          u,
+        );
     // Do not return author IDs on confessions or on any of their replies.
-    const posts = await q(
-      `select p.id,p.gid,p.photo,p.body,p.created,p.kind,p.uid=$1 as mine,
+    const posts = skip?.has("posts")
+      ? undefined
+      : await q(
+          `select p.id,p.gid,p.photo,p.body,p.created,p.kind,p.uid=$1 as mine,
  case when p.kind<>'confession' then p.uid end as uid,
  (select count(*)::int from actions where pid=p.id and kind='like') likes,
  array(select kind from actions where pid=p.id and uid=$1) flags,
  (select json_agg(json_build_object('uid',case when p.kind<>'confession' then c.uid end,'author',c.uid=p.uid,'body',c.body) order by c.id) from comments c where c.pid=p.id and (p.kind='confession' or ${canSee("c.uid")})) replies
- from posts p where (p.kind='confession' or ${canSee("p.uid")}) and (p.id in(select id from posts order by id desc limit 100) or p.id in(select pid from actions where uid=$1 and kind='save')) order by p.id desc`,
-      u,
-    );
-    const messages = await q(
-      `select * from messages where (sender=$1 or recipient=$1) and ${canSee("case when sender=$1 then recipient else sender end")} order by id desc limit 250`,
-      u,
-    );
-    const alerts = await q(
-      `select id,actor,pid,body,created,seen,destination from alerts where uid=$1 and ${canSee("actor")} order by id desc limit 50`,
-      u,
-    );
+ from posts p where ${visiblePost} and (p.kind='confession' or ${canSee("p.uid")}) and (p.id in(select p.id from posts p where ${visiblePost} order by p.id desc limit 100) or p.id in(select pid from actions where uid=$1 and kind='save')) order by p.id desc`,
+          u,
+        );
+    const messages = skip?.has("messages")
+      ? undefined
+      : await q(
+          `select * from messages where (sender=$1 or recipient=$1) and ${canSee("case when sender=$1 then recipient else sender end")} order by id desc limit 250`,
+          u,
+        );
+    const alerts = skip?.has("alerts")
+      ? undefined
+      : await q(
+          `select id,actor,pid,body,created,seen,destination from alerts where uid=$1 and (pid is null or exists(select 1 from posts p where p.id=alerts.pid and ${visiblePost})) and ${canSee("actor")} order by id desc limit 50`,
+          u,
+        );
     res.json({
       demo: isDemo,
       collegeId: campus().id,
       guest: res.locals.guest,
       admin: res.locals.admin,
-      me: people.find((a) => a.id === u),
+      me: people?.find((a) => a.id === u),
       groups,
       people,
       posts,
@@ -63,6 +78,16 @@ export function mountCampus(app: express.Router) {
     if (!res.locals.uid) return res.sendStatus(401);
     next();
   });
+  app.post("/api/community", community);
+  app.get("/api/manage/communities", async (_, res) => {
+    if (!res.locals.admin) return res.sendStatus(403);
+    res.json(
+      await q(`select g.id,g.name,g.topic,g.paused,g.archived_at,g.owner_id,u.name as owner,
+    (select count(*)::int from memberships where gid=g.id) members,
+    (select count(*)::int from posts where gid=g.id) posts
+    from groups g left join users u on u.id=g.owner_id order by g.id desc`),
+    );
+  });
   app.use("/api/hub", hub);
   app.use("/api/events", eventsRouter);
   app.get("/api/media/:kind/:ref", async (req, res) => {
@@ -72,7 +97,7 @@ export function mountCampus(app: express.Router) {
     )
       return res.sendStatus(404);
     const [f] = await q<{ content: Uint8Array }>(
-      "select content from media m where kind=$1 and ref=$2 and not exists(select from cc_blocks b where (b.uid=$3 and b.target=m.uid) or (b.uid=m.uid and b.target=$3))",
+      `select content from media m where kind=$1 and ref=$2 and (m.kind<>'post' or exists(select 1 from posts p where p.id=m.ref and ${visiblePost})) and not exists(select from cc_blocks b where (b.uid=$3 and b.target=m.uid) or (b.uid=m.uid and b.target=$3))`,
       req.params.kind,
       Number(req.params.ref),
       res.locals.uid,
@@ -208,6 +233,12 @@ export function mountCampus(app: express.Router) {
           .strict()
           .parse(b);
         const follow = req.params.op === "follow";
+        if (
+          !follow &&
+          !(await q("select id from groups where id=$1 and " + available, t))
+            .length
+        )
+          return res.status(404).send("Community unavailable.");
         if (follow && (await blocked(u, t))) return res.sendStatus(403);
         if (follow && u === t) return res.sendStatus(400);
         const [table, col] = follow
@@ -258,7 +289,11 @@ export function mountCampus(app: express.Router) {
         if (
           gid &&
           !(
-            await q("select 1 from memberships where uid=$1 and gid=$2", u, gid)
+            await q(
+              "select 1 from memberships m join groups g on g.id=m.gid where m.uid=$1 and m.gid=$2 and not g.paused and g.archived_at is null",
+              u,
+              gid,
+            )
           ).length
         )
           return res.status(403).send("Join this community to post.");
@@ -269,7 +304,7 @@ export function mountCampus(app: express.Router) {
             gid || null,
             body,
             kind,
-            await photo(upload, 1600),
+            await photo(upload, 1280),
           );
         else
           await q(
@@ -286,7 +321,10 @@ export function mountCampus(app: express.Router) {
           .object({ id, body: str(500).min(1) })
           .strict()
           .parse(b);
-        const [p] = await q("select kind from posts where id=$1", pid);
+        const [p] = await q(
+          `select kind from posts p where id=$1 and ${visiblePost}`,
+          pid,
+        );
         if (!p) return res.status(404).send("Post no longer available.");
         if (p.kind === "confession" && unsafe(body))
           return res.status(400).send(warning);
@@ -312,6 +350,12 @@ export function mountCampus(app: express.Router) {
           })
           .strict()
           .parse(b);
+        if (
+          !(
+            await q(`select 1 from posts p where id=$1 and ${visiblePost}`, pid)
+          ).length
+        )
+          return res.status(404).send("Post unavailable.");
         if (remove)
           await q(
             "delete from actions where uid=$1 and pid=$2 and kind=$3",
@@ -372,7 +416,7 @@ export function mountCampus(app: express.Router) {
         break;
       case "seen":
         z.object({}).strict().parse(b);
-        await q("update alerts set seen=true where uid=$1", u);
+        await q("update alerts set seen=true where uid=$1 and not seen", u);
         break;
       default:
         return res.sendStatus(404);

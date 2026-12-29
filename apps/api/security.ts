@@ -100,7 +100,7 @@ security.post(
         salt + ":" + (await hash(password, salt)).toString("hex");
       await db.transaction(async (tx) => {
         const { rows } = await tx.query<{ id: number }>(
-          "update users set password=$2,verified=true where email=$1 returning id",
+          "update users set password=$2,first_login=false,verified=true where email=$1 returning id",
           [email, passwordHash],
         );
         if (rows.length)

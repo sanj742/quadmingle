@@ -5,6 +5,7 @@ import { useEffect, useState, useRef, FormEvent, ReactNode } from "react";
 import { X, ArrowRight, Flag, Send, LockKeyhole, Radio } from "lucide-react";
 import { api, report, type Item, type Kind, type Props } from "./hubTypes";
 import { age } from "./types";
+import { celebrate } from "./Feedback";
 import { Voice } from "./Voice";
 export function Sheet({
   close,
@@ -132,6 +133,7 @@ export function Editor({
           .map((x) => String(x).trim())
           .filter(Boolean);
       const r = await api<{ id: number }>("hub/create", b);
+      if (b.image) celebrate();
       finish(r.id);
     } catch (e) {
       E((e as Error).message);
@@ -372,6 +374,7 @@ export function Chat({
         item: item.id,
         body: new FormData(f).get("body"),
       });
+      celebrate();
       f.reset();
       await load();
     } catch (e) {

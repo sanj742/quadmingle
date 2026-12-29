@@ -21,6 +21,7 @@ export type Group = {
   photo: number;
   members: number;
   joined: boolean;
+  mine?: boolean;
 };
 export type Mode = "message" | "photo" | "opinion" | "confession";
 export type Post = {

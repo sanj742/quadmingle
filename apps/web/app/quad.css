@@ -160,3 +160,641 @@ dialog form {
     display: none;
   }
 }
+
+/* Campus controls */
+body {
+  background: #0b0f20;
+}
+.root.dark {
+  --bg: #151b33;
+  --line: #2a3250;
+  --soft: #202947;
+  --muted: #b4bfdc;
+  --shade: #a2aece;
+  --ink: #f4f6ff;
+  --canvas: #0b1022;
+  --accent: #c2b0ff;
+  --violet: #ab89ff;
+  --glow: 0 5px 18px #04061625;
+}
+.dark header {
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
+}
+.dark .hero {
+  background:
+    radial-gradient(ellipse at 78% 48%, #47207955, transparent 54%),
+    linear-gradient(124deg, #0a0f23 20%, #141739 90%);
+}
+.dark .primary {
+  color: white;
+  background: linear-gradient(115deg, #8249f5, #6823e7);
+  box-shadow: 0 3px 13px #33127540;
+}
+.dark .groupCard img {
+  filter: brightness(0.9);
+}
+.dark .search {
+  background: var(--soft);
+}
+.dark .search input::placeholder {
+  color: #a4b1d1;
+}
+.dark .groupCard,
+.dark .person,
+.dark .manageRow {
+  background: linear-gradient(140deg, #18213c, var(--bg));
+}
+.credits {
+  text-align: center;
+  color: var(--shade);
+  padding: 14px 12px 24px;
+  font-size: 11px;
+  line-height: 1.7;
+  letter-spacing: 0.05px;
+}
+.credits a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.credits a:hover {
+  color: var(--ink);
+}
+.credits b {
+  color: var(--muted);
+}
+.member .dashboard {
+  padding-bottom: 26px;
+}
+.member .credits {
+  border-top: 1px solid var(--line);
+}
+.mobileShortcuts {
+  display: none;
+}
+.peopleHint {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 17px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.peopleHint svg {
+  color: var(--accent);
+  width: 17px;
+}
+.teamControls,
+.adminTabs,
+.manageActs,
+.manageHead,
+.manageIdentity,
+.manageLine,
+.soundSwitch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.teamControls {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.teamControls .primary,
+.teamControls .outline {
+  font-size: 13px;
+  min-height: 42px;
+  flex: 1 1 180px;
+}
+.teamControls button:only-child {
+  flex: 0 1 auto;
+}
+.member .heading .row {
+  min-width: 0;
+}
+.member .heading h2 {
+  overflow-wrap: anywhere;
+}
+.member .heading > .outline,
+.member .heading > .primary {
+  flex-shrink: 0;
+  max-width: 52%;
+}
+.adminTabs {
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 20px;
+  padding-bottom: 10px;
+}
+.adminTabs button {
+  padding: 9px 12px;
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: 14px;
+  min-height: 40px;
+}
+.adminTabs button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.manage,
+.managerBody,
+.managerBody form {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.manageHead {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.manageHead .search,
+.managerBody .search {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 200px;
+  width: 100%;
+}
+.member .manageHead button {
+  font-size: 13px;
+  min-height: 44px;
+}
+.manage .manageRow {
+  display: block;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 18px;
+  margin: 0;
+  text-align: left;
+  border-radius: 18px;
+  box-shadow: var(--glow);
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.manage .manageIdentity {
+  display: flex;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.manage button.manageIdentity:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.manageIdentity > i {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-content: center;
+  flex: none;
+  background: var(--soft);
+  border-radius: 12px;
+  color: var(--accent);
+}
+.manageIdentity > div {
+  flex: 1;
+  min-width: 0;
+}
+.manageIdentity b {
+  font-size: 15px;
+}
+.manageIdentity small,
+.auditLine small {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.manageIdentity .badge {
+  background: #1cba841f;
+  color: #18795e;
+  padding: 6px 10px;
+  border-radius: 50px;
+  font-size: 11px;
+  font-weight: 800;
+  max-width: 35%;
+  text-align: center;
+}
+.manageIdentity .pause {
+  background: #eaaa2419;
+  color: #a45409;
+}
+.dark .manageIdentity .badge {
+  color: #71e8b6;
+}
+.dark .manageIdentity .pause {
+  color: #f9c973;
+}
+.manageActs {
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+}
+.manageActs button,
+.manageLine button {
+  font-size: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--soft);
+  gap: 4px;
+  min-height: 38px;
+}
+.manageActs button:hover,
+.manageLine button:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.manageLine button {
+  padding-inline: 7px;
+}
+.manageActs button.remove,
+.manageLine button.remove,
+.manageError[role] {
+  color: #bc254a;
+  background: #ec355e13;
+}
+.dark .manageActs button.remove,
+.dark .manageLine button.remove,
+.dark .manageError[role] {
+  color: #ff9eaf;
+}
+.manageError[role] {
+  border-radius: 11px;
+  padding: 12px;
+}
+.managerBody .removeSolid {
+  background: #bd2546;
+  color: white;
+}
+.managerBody {
+  padding-top: 14px;
+  overflow-wrap: anywhere;
+}
+.managerBody form {
+  padding: 0;
+  margin: 0;
+}
+.managerBody h3 {
+  margin: 8px 0 1px;
+}
+.managerBody select {
+  width: 100%;
+  padding: 12px;
+  margin-top: 6px;
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.manageMembers {
+  max-height: 32dvh;
+  overflow-y: auto;
+}
+.manageLine {
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  gap: 6px;
+}
+.manageLine span {
+  font-size: 13px;
+  flex: 1;
+  min-width: 74px;
+  overflow-wrap: anywhere;
+}
+.manageLine svg,
+.manageActs svg {
+  width: 15px;
+  height: 15px;
+}
+.managerBody .tempKey {
+  padding: 14px;
+  background: var(--soft);
+  font-size: 16px;
+  border-radius: 10px;
+  user-select: all;
+}
+.auditLine {
+  padding: 12px 3px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.auditLine b {
+  color: var(--accent);
+}
+.soundSwitch {
+  width: 100%;
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.soundSwitch strong {
+  margin-left: auto;
+  color: var(--accent);
+}
+.clapMark {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  inset: auto 0 25%;
+  margin: 0 auto;
+  background: radial-gradient(ellipse at 40% 15%, #9a76ff, #5218ac);
+  box-shadow:
+    0 6px 25px #23005555,
+    0 0 0 6px #9661ff30;
+  border: 1px solid #d8c9ff80;
+  border-radius: 50%;
+  font:
+    36px/1 "Apple Color Emoji",
+    "Segoe UI Emoji",
+    "Noto Color Emoji",
+    sans-serif;
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  padding: 0;
+  animation: clapping 2s both;
+}
+.clapMark:before,
+.clapMark:after {
+  position: absolute;
+  content: "✦";
+  color: #ffda79;
+  font: 24px/1 sans-serif;
+  left: -10px;
+  top: 0;
+}
+.clapMark:after {
+  left: auto;
+  right: -9px;
+  top: 24px;
+  color: #d4bfff;
+  font-size: 19px;
+}
+@keyframes clapping {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.68);
+  }
+  12%,
+  38% {
+    opacity: 1;
+    transform: scale(1.1) rotate(-8deg);
+  }
+  25%,
+  50% {
+    transform: scale(1) rotate(6deg);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-15px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clapMark {
+    animation: none;
+  }
+}
+@media (max-width: 950px) {
+  .mobileShortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 14px;
+  }
+  .mobileShortcuts button {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    padding: 9px 12px;
+    border-radius: 40px;
+    font-size: 12px;
+    min-height: 40px;
+    color: var(--ink);
+  }
+  .mobileShortcuts svg {
+    color: var(--accent);
+    width: 16px;
+  }
+  .member
+    aside
+    > button:is(.ownerLink, [data-tab="Profile"], [data-tab="Find My Squad"]) {
+    display: none;
+  }
+  .member aside > button:is([data-tab="Communities"], [data-tab="People"]) {
+    display: flex;
+  }
+  .member aside > button[data-tab] {
+    border-radius: 13px;
+    padding: 6px 0;
+    min-width: 0;
+    font-weight: 700;
+    justify-content: center;
+  }
+  .member aside > button[data-tab] svg {
+    height: 21px;
+    width: 21px;
+  }
+  .member aside > button[data-tab].active {
+    background: var(--soft);
+    color: var(--accent);
+  }
+  .member aside [data-tab="Explore"] {
+    order: 6;
+  }
+  .member aside [data-tab="Messages"] {
+    order: 5;
+  }
+  .member aside [data-tab="Events"] {
+    order: 4;
+  }
+  .member aside {
+    padding: 7px 5px max(7px, env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 28px #0905170a;
+  }
+  .member .credits {
+    padding-bottom: calc(95px + env(safe-area-inset-bottom));
+  }
+  .member .dashboard {
+    padding-bottom: 25px;
+  }
+  .member .topUser {
+    display: inline-flex;
+  }
+  .member .mainContent .grid:has(.person) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  }
+  .member .mainContent .grid:has(.groupCard) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .groupCard h3,
+  .personName button,
+  .personName span {
+    overflow-wrap: anywhere;
+  }
+  .member .groupCard {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 0;
+    width: 100%;
+  }
+  .member .groupCard img {
+    display: block;
+    aspect-ratio: 1.65;
+  }
+  .member .groupCard div {
+    padding: 13px;
+  }
+  .member .groupCard h3 {
+    font-size: 16px;
+    letter-spacing: -0.25px;
+    gap: 4px;
+  }
+  .member .groupCard small {
+    font-size: 12px;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .member .groupCard span {
+    font-size: 11px;
+  }
+  .member .groupCard svg {
+    width: 15px;
+    height: 15px;
+  }
+  .member .person .buttons {
+    flex-wrap: wrap;
+  }
+  .member .person .buttons button {
+    min-height: 42px;
+    flex: 1 0 auto;
+  }
+  .member .personName button {
+    font-size: 17px;
+  }
+}
+@media (max-width: 560px) {
+  .member aside > button[data-tab] .shortLabel {
+    font-size: clamp(9px, 2.7vw, 11px);
+  }
+  .member .mainContent .grid:has(.groupCard) {
+    gap: 10px;
+  }
+  .member .groupCard div {
+    padding: 11px;
+  }
+  .member .groupCard h3 {
+    font-size: 15px;
+  }
+  .member .groupCard h3 svg {
+    display: none;
+  }
+  .member .groupCard {
+    border-radius: 16px;
+  }
+  .adminTabs {
+    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .adminTabs button {
+    grid-column: span 2;
+    padding: 6px 2px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .adminTabs button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .manageHead button {
+    width: 100%;
+  }
+  .manage .manageRow {
+    padding: 14px;
+  }
+  .manageIdentity > i {
+    height: 32px;
+    width: 32px;
+    border-radius: 10px;
+  }
+  .manageIdentity > i svg {
+    width: 18px;
+  }
+  .manageIdentity b {
+    font-size: 14px;
+  }
+  .manageActs button {
+    flex: 1 1 40%;
+    padding: 7px 5px;
+    min-height: 42px;
+  }
+  .manageLine {
+    gap: 4px;
+  }
+  .member .heading h2 {
+    font-size: clamp(17px, 5.5vw, 22px);
+  }
+  .member .heading > .primary,
+  .member .heading > .outline {
+    padding-inline: 9px;
+    gap: 3px;
+    max-width: 47%;
+  }
+  .member .heading svg {
+    width: 17px;
+  }
+  .member .person {
+    padding: 17px;
+  }
+  .member .person .portrait {
+    width: 50px;
+    height: 50px;
+  }
+  .member header .tools {
+    gap: 10px;
+  }
+  .member .tools .topUser .portrait {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 380px) {
+  .member header .brand span {
+    display: none;
+  }
+  .member header .brand img {
+    width: 29px;
+  }
+  .member header .tools {
+    gap: 12px;
+  }
+  .member .groupCard div {
+    padding: 9px;
+  }
+  .member .groupCard small {
+    font-size: 11px;
+  }
+  .manageIdentity .badge {
+    max-width: 30%;
+    font-size: 10px;
+    padding: 5px;
+  }
+  .member .heading h2 {
+    font-size: 17px;
+  }
+}
