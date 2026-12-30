@@ -1,5 +1,7 @@
 import express from "express";
-import next from "next";
+import { access } from "node:fs/promises";
+import { resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { accounts } from "./accounts";
 import { mountCampus } from "./campusRoutes";
 import { setupHub } from "./schema";
@@ -29,6 +31,7 @@ import {
   q,
   init,
   isDemo,
+  remote,
   campus,
   campuses,
   matchName,
@@ -40,7 +43,31 @@ import { setupEvents } from "./events";
 const dev = process.argv.includes("--dev");
 Object.assign(process.env, { NODE_ENV: dev ? "development" : "production" });
 const port = Number(process.env.PORT || 3000);
-const web = next({ dev, dir: "apps/web", port });
+const initialized = new Set<string>();
+function isTransient(err: unknown) {
+  if (!(err instanceof Error)) return false;
+  const code = (err as NodeJS.ErrnoException).code ?? "";
+  return (
+    /^(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ENOTFOUND|08[A-Z0-9]{3}|57P0[123]|53300|40001|40P01|55P03)$/.test(
+      code,
+    ) ||
+    /connection terminated|timeout exceeded when trying to connect|connection timeout|endpoint is not ready|compute is starting/i.test(
+      err.message,
+    )
+  );
+}
+function logCode(err: unknown) {
+  const code = (err as NodeJS.ErrnoException | null)?.code;
+  return typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code)
+    ? code
+    : "UNCLASSIFIED";
+}
+function unavailable(res: express.Response) {
+  return res
+    .status(503)
+    .set({ "Retry-After": "5", "Cache-Control": "no-store" })
+    .send("Campus is reconnecting. Please try again shortly.");
+}
 const app = express();
 app.disable("x-powered-by");
 app.get("/events", (_req, res) => res.redirect("/#Features"));
@@ -64,7 +91,16 @@ if (isDemo && process.env.CODEX_PREVIEW_HOST) {
 const str = (n: number) => z.string().trim().max(n);
 if (process.env.RENDER || process.env.PROXY_HOPS === "1")
   app.set("trust proxy", 1);
-app.get("/health", (_req, res) => res.json({ ok: true }));
+// Render checks HTTP liveness. Campus readiness is separate so a sleeping
+// PostgreSQL instance cannot repeatedly restart an otherwise healthy web server.
+app.get("/health", (_req, res) => {
+  res
+    .set("Cache-Control", "no-store")
+    .json({
+      ok: true,
+      startup: initialized.size === campuses.length ? "ready" : "starting",
+    });
+});
 let guest = 0;
 app.use(
   "/api",
@@ -114,6 +150,7 @@ app.use(
     return scope.run(sessionCampus(req.headers.cookie), next);
   },
   async (req, res, next) => {
+    if (!initialized.has(campus().id)) return unavailable(res);
     const token = getToken(req.headers.cookie);
     const [user] = await q<{
       uid: number;
@@ -308,6 +345,10 @@ app.use("/api/manage/accounts", accounts);
 app.get("/api/state", checkSync);
 mountCampus(app);
 app.use(((e: unknown, _req, res, _next) => {
+  if (isTransient(e)) {
+    console.warn("Temporary connection error", logCode(e));
+    return unavailable(res);
+  }
   const code = (e as { code?: string }).code;
   if (code === "23505")
     return res
@@ -322,39 +363,94 @@ app.use(((e: unknown, _req, res, _next) => {
     .status(500)
     .send("Could not complete that action. Check any image and try again.");
 }) as express.ErrorRequestHandler);
-const handle = web.getRequestHandler();
-app.use((req, res) => handle(req, res));
-async function start() {
-  await Promise.all([
-    (async () => {
-      for (const c of campuses)
-        await scope.run(c, async () => {
-          await init();
-          await prepareDemo();
-          await setupEvents();
-          await setupHub();
-          await setupSync();
-        });
-    })(),
-    web.prepare(),
-  ]);
-  if (isDemo)
-    guest = await scope.run(campuses[0], async () =>
-      Number(
-        (
-          await q<{ name: string }>(
-            "select name from demo_features where name like 'guest-%'",
-          )
-        )[0].name.slice(6),
-      ),
-    );
-  const server = createServer(app);
-  startRooms(server);
-  server.listen(port, "0.0.0.0", () =>
-    console.log("QuadMingle ready on", port),
-  );
+async function initialize(c: (typeof campuses)[number]) {
+  await scope.run(c, async () => {
+    for (const step of [init, prepareDemo, setupEvents, setupHub, setupSync]) {
+      let delay = 2000;
+      // Resume only the failing idempotent setup step. Student actions are never replayed.
+      for (;;) {
+        try {
+          await step();
+          break;
+        } catch (err) {
+          if (!remote || !isTransient(err)) throw err;
+          console.warn(
+            "Database startup retry",
+            c.id,
+            step.name,
+            logCode(err),
+            delay,
+          );
+          await wait(delay);
+          delay = Math.min(delay * 2, 30000);
+        }
+      }
+    }
+    if (isDemo) {
+      const [demoUser] = await q<{ name: string }>(
+        "select name from demo_features where name like 'guest-%'",
+      );
+      guest = Number(demoUser.name.slice(6));
+    }
+    initialized.add(c.id);
+    console.log("Campus ready", c.id);
+  });
 }
-start().catch((err) => {
-  console.error(err);
+
+async function start() {
+  if (dev) {
+    const next = (await import("next")).default;
+    const web = next({ dev: true, dir: "apps/web", port });
+    await web.prepare();
+    const handle = web.getRequestHandler();
+    app.use((req, res) => handle(req, res));
+  } else {
+    const assets = resolve("apps/web/out");
+    await access(resolve(assets, "index.html"));
+    app.use(
+      "/_next/static",
+      express.static(resolve(assets, "_next/static"), {
+        maxAge: "1y",
+        immutable: true,
+        index: false,
+        redirect: false,
+      }),
+    );
+    app.use(
+      express.static(assets, {
+        setHeaders(res, path) {
+          if (path.endsWith(".html") || path.endsWith("/sw.js"))
+            res.setHeader("Cache-Control", "no-cache");
+        },
+      }),
+    );
+  }
+
+  const server = createServer(app);
+  // Avoid closing a pooled upstream connection while the edge is reusing it.
+  server.keepAliveTimeout = 120_000;
+  server.headersTimeout = 125_000;
+  const setup = () => Promise.all(campuses.map(initialize));
+  if (!remote) await setup();
+  startRooms(server, (id) => initialized.has(id));
+  await new Promise<void>((ok, reject) => {
+    server.once("error", reject);
+    server.listen(port, "0.0.0.0", () => {
+      server.off("error", reject);
+      console.log("QuadMingle HTTP ready on", port);
+      ok();
+    });
+  });
+  if (remote) await setup();
+}
+start().catch((err: unknown) => {
+  // Do not leak connection strings, query data or registration details into hosted logs.
+  console.error(
+    "QuadMingle startup failed",
+    logCode(err),
+    remote
+      ? "Check the database settings, campus binding and schema permissions."
+      : err,
+  );
   process.exit(1);
 });

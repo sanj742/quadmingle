@@ -100,6 +100,11 @@ function field(
 export default function Page() {
   const language = useLanguage();
   useEffect(enablePhoneDownloads, []);
+  useEffect(() => {
+    // Protect return visits even if the student has not signed in yet.
+    if ("serviceWorker" in navigator)
+      void navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, []);
   const [recover, showRecover] = useState(false),
     [college, chooseCollege] = useState(""),
     [sent, codeSent] = useState(false);
@@ -139,16 +144,26 @@ export default function Page() {
     auth = register || modal === "Log in";
   const unread = messages.filter((m) => !m.seen && m.recipient === me?.id),
     updates = alerts.filter((a) => !a.seen);
-  async function refresh() {
+  const [startup, setStartup] = useState<
+    "starting" | "waiting" | "stopped" | "ready"
+  >("starting");
+  const [retry, setRetry] = useState(0);
+  async function refresh(signal?: AbortSignal) {
     const n = ++seq.current;
     const r = await fetch("/api/state", {
+      signal,
       cache: "no-store",
       headers: { "X-Quad-Sync": syncVersion.current },
     });
     if (n !== seq.current || r.status === 204) return;
-    if (!r.ok) throw Error("Unable to load campus. Refresh to try again.");
+    if (!r.ok)
+      throw Object.assign(
+        new Error("Unable to load campus. Refresh to try again."),
+        { status: r.status },
+      );
     const d: State = await r.json();
     if (n !== seq.current) return;
+    setStartup("ready");
     syncVersion.current = r.headers.get("X-Quad-Sync") || "start";
     // The server never sends a delta across a login, logout, or privacy change.
     if (r.headers.get("X-Quad-Delta") === "1")
@@ -157,9 +172,47 @@ export default function Page() {
   }
   const reload = () =>
     refresh().catch(() => E("Unable to update. Refresh to retry."));
+  // A sleeping database can take longer than the public page. Only retry this
+  // initial read. Forms are always submitted by a deliberate user action.
+  const ready = startup === "ready";
   useEffect(() => {
-    reload();
-  }, []);
+    if (ready) return;
+    let disposed = false;
+    let timer: number | undefined;
+    let pending: AbortController | undefined;
+    const delays = [3000, 6000, 10000, 15000, 20000, 25000];
+    async function connect(attempt: number) {
+      const controller = new AbortController();
+      pending = controller;
+      const timeout = window.setTimeout(() => controller.abort(), 22000);
+      try {
+        await refresh(controller.signal);
+      } catch (error) {
+        if (disposed) return;
+        const status = (error as { status?: number })?.status;
+        if (
+          attempt >= delays.length ||
+          (status && ![408, 500, 502, 503, 504].includes(status))
+        ) {
+          setStartup("stopped");
+          return;
+        }
+        setStartup("waiting");
+        timer = window.setTimeout(
+          () => void connect(attempt + 1),
+          delays[attempt],
+        );
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+    void connect(0);
+    return () => {
+      disposed = true;
+      pending?.abort();
+      window.clearTimeout(timer);
+    };
+  }, [ready, retry]);
   useEffect(() => {
     if (me && data.collegeId) {
       history.replaceState(history.state, "", "#campus/" + data.collegeId);
@@ -308,6 +361,7 @@ export default function Page() {
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (auth && !ready) return;
     const f = Object.fromEntries(new FormData(e.currentTarget));
     if (f.photo instanceof File) {
       const raw = f.photo;
@@ -404,6 +458,28 @@ export default function Page() {
         Number(me?.interests.includes(b.topic)) -
         Number(me?.interests.includes(a.topic)),
     );
+  const connectionNotice = (startup === "waiting" || startup === "stopped") && (
+    <div role="status" className="connectionNotice">
+      <span>
+        {tr(
+          startup === "waiting"
+            ? "Connecting to campus. We'll retry automatically."
+            : "Campus is unavailable. Check your connection.",
+        )}
+      </span>
+      {startup === "stopped" && (
+        <button
+          type="button"
+          onClick={() => {
+            setStartup("waiting");
+            setRetry((n) => n + 1);
+          }}
+        >
+          {tr("Try again")}
+        </button>
+      )}
+    </div>
+  );
   const alert = err && (
     <div role="alert" className="error">
       {tr(err)}
@@ -517,6 +593,7 @@ export default function Page() {
   return (
     <div className={"root" + (dark ? " dark" : "") + (me ? " member" : "")}>
       <Feedback />
+      {!modal && connectionNotice}
       {!modal && alert}
       {flash && (
         <div role="status" className="toast">
@@ -1250,8 +1327,9 @@ export default function Page() {
                 />
               )
             )}
+            {connectionNotice}
             {alert}
-            <button className="primary" disabled={busy}>
+            <button className="primary" disabled={busy || (auth && !ready)}>
               {busy
                 ? tr("Saving…")
                 : auth

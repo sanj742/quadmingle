@@ -488,10 +488,6 @@ export function Hub(ctx: Props) {
       seq.current++;
     };
   }, [load, me.id]);
-  useEffect(() => {
-    if ("serviceWorker" in navigator)
-      void navigator.serviceWorker.register("/sw.js").catch(() => {});
-  }, []);
   const doIt: Action = async (op, body, feedback, done) => {
     if (lock.current) return;
     lock.current = true;

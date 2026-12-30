@@ -4,7 +4,7 @@ import { z } from "zod";
 import { allowedChat, blocked } from "./hub";
 import { sessionCampus, getToken, allowedEmail, requireCode } from "./security";
 import { q, scope } from "../../packages/database";
-export function startRooms(http: HTTP) {
+export function startRooms(http: HTTP, initialized: (id: string) => boolean) {
   const io = new Server(http, {
     serveClient: false,
     maxHttpBufferSize: 48000,
@@ -13,7 +13,8 @@ export function startRooms(http: HTTP) {
       const o = req.headers.origin;
       done(
         null,
-        !!o &&
+        initialized(sessionCampus(req.headers.cookie).id) &&
+          !!o &&
           URL.canParse(o) &&
           (new URL(o).host === req.headers.host ||
             o === "https://" + process.env.CODEX_PREVIEW_HOST),

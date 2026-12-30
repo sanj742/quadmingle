@@ -1,4 +1,13 @@
 export const dictionary: Record<string, [string, string]> = {
+  "Connecting to campus. We'll retry automatically.": [
+    "कैंपस से जुड़ने की कोशिश जारी है।",
+    "Campus se connect kar rahe hain. Thoda rukna.",
+  ],
+  "Campus is unavailable. Check your connection.": [
+    "कैंपस से कनेक्शन नहीं हो सका। अपना इंटरनेट जाँचें।",
+    "Campus se connect nahi hua. Internet check karo.",
+  ],
+  "Try again": ["फिर कोशिश करें", "Dobara try karo"],
   Next: ["अगला", "Aage"],
   Previous: ["पिछला", "Peechhe"],
   "Show more": ["और देखें", "Aur dekho"],
